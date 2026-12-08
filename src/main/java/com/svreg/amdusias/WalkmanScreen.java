@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.Component;
@@ -20,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Walkman: tombol M, Options -> tombol Amdusias, atau /amdusias di chat.
+ * Walkman lengkap: Esc -> tombol Walkman, Options -> tombol Amdusias, tombol "Daftar" di panel cepat (M), atau /amdusias.
  * Tombol-tombolnya sengaja gede biar enak diketuk di HP.
  */
 public class WalkmanScreen extends Screen {
@@ -43,8 +44,15 @@ public class WalkmanScreen extends Screen {
 	}
 
 	public static void register() {
-		// tombol "Amdusias" di menu Options (di bawah tombol ResVRG kalau mod itu juga kepasang)
+		// tombol "Amdusias" di menu Options (di bawah tombol ResVRG kalau mod itu juga kepasang),
+		// plus tombol "Walkman" di menu pause (Esc) biar cepet dibuka dari HP
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+			if (screen instanceof PauseScreen) {
+				Screens.getButtons(screen).add(Button.builder(Component.literal("♪ Walkman"), b -> client.setScreen(new WalkmanScreen(screen)))
+						.pos(6, 6).size(70, 20)
+						.tooltip(Tooltip.create(Component.literal("Amdusias: daftar lagu dan setelan")))
+						.build());
+			}
 			if (screen instanceof OptionsScreen) {
 				Screens.getButtons(screen).add(Button.builder(Component.literal("Amdusias"), b -> client.setScreen(new WalkmanScreen(screen)))
 						.pos(6, 30).size(64, 20)
@@ -68,9 +76,10 @@ public class WalkmanScreen extends Screen {
 			mc.setScreen(new WalkmanScreen(null));
 		}
 		if (keyMenu != null) {
+			// M = panel cepat di atas hotbar (dunia tetap kelihatan). Walkman lengkap lewat tombol "Daftar" di panel
 			while (keyMenu.consumeClick()) {
 				if (mc.screen == null) {
-					mc.setScreen(new WalkmanScreen(null));
+					mc.setScreen(new QuickScreen());
 				}
 			}
 			while (keyPause.consumeClick()) {

@@ -17,12 +17,12 @@ public final class Hud {
 	private static final float TITLE_SCALE = 1.6f;
 
 	// warna siang -> malam (RGB tanpa alpha)
-	private static final int BG_DAY = 0xFFF6E6, BG_NIGHT = 0x1E1A46;
-	private static final int BORDER_DAY = 0xFFFFFF, BORDER_NIGHT = 0x6F63C9;
-	private static final int TEXT_DAY = 0x3B4A2A, TEXT_NIGHT = 0xE4DDFF;
-	private static final int ACCENT_DAY = 0x7FB04A, ACCENT_NIGHT = 0x8FE3D0;
-	private static final int TRACK_DAY = 0xD9E8C4, TRACK_NIGHT = 0x3A3470;
-	private static final int TITLE_DAY = 0xFFF6E0, TITLE_NIGHT = 0xE4DDFF;
+	static final int BG_DAY = 0xFFF6E6, BG_NIGHT = 0x1E1A46;
+	static final int BORDER_DAY = 0xFFFFFF, BORDER_NIGHT = 0x6F63C9;
+	static final int TEXT_DAY = 0x3B4A2A, TEXT_NIGHT = 0xE4DDFF;
+	static final int ACCENT_DAY = 0x7FB04A, ACCENT_NIGHT = 0x8FE3D0;
+	static final int TRACK_DAY = 0xD9E8C4, TRACK_NIGHT = 0x3A3470;
+	static final int TITLE_DAY = 0xFFF6E0, TITLE_NIGHT = 0xE4DDFF;
 
 	private static int lastSerial = 0;
 	private static long titleStart = -1;
@@ -50,7 +50,8 @@ public final class Hud {
 			return;
 		}
 		float night = nightAmount(mc);
-		if (AmdConfig.miniPlayer) {
+		// panel cepat udah nampilin hal yang sama, jadi mini player disembunyiin selama panel kebuka
+		if (AmdConfig.miniPlayer && !(mc.screen instanceof QuickScreen)) {
 			drawMini(g, mc.font, st, night);
 		}
 		if (AmdConfig.titleCard && titleStart > 0) {
@@ -59,7 +60,7 @@ public final class Hud {
 	}
 
 	/** 0 = siang penuh, 1 = malam penuh. Senja & subuh di antaranya */
-	private static float nightAmount(Minecraft mc) {
+	static float nightAmount(Minecraft mc) {
 		long t = Math.floorMod(mc.level.getDayTime(), 24000L);
 		float n;
 		if (t < 11000) {
@@ -74,14 +75,14 @@ public final class Hud {
 		return n * n * (3f - 2f * n);            // dihaluskan biar transisinya lembut
 	}
 
-	private static int mix(int a, int b, float f) {
+	static int mix(int a, int b, float f) {
 		int r = (int) (((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * f);
 		int gr = (int) (((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * f);
 		int bl = (int) ((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * f);
 		return (r << 16) | (gr << 8) | bl;
 	}
 
-	private static int argb(int alpha, int rgb) {
+	static int argb(int alpha, int rgb) {
 		return (Math.max(0, Math.min(255, alpha)) << 24) | (rgb & 0xFFFFFF);
 	}
 
