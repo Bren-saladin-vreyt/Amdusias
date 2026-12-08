@@ -37,6 +37,40 @@ public final class AmdConfig {
 		}
 	}
 
+	public enum MiniPos {
+		TOP_LEFT("kiri_atas", "Kiri atas"),
+		TOP_RIGHT("kanan_atas", "Kanan atas"),
+		BOTTOM_LEFT("kiri_bawah", "Kiri bawah"),
+		BOTTOM_RIGHT("kanan_bawah", "Kanan bawah");
+
+		public final String key, label;
+
+		MiniPos(String key, String label) {
+			this.key = key;
+			this.label = label;
+		}
+
+		public MiniPos next() {
+			return values()[(ordinal() + 1) % values().length];
+		}
+
+		static MiniPos parse(String s) {
+			for (MiniPos p : values()) {
+				if (p.key.equalsIgnoreCase(s.trim())) {
+					return p;
+				}
+			}
+			return TOP_LEFT;
+		}
+	}
+
+	/** true = mini player kecil di pojok layar selama lagu muter */
+	public static volatile boolean miniPlayer = true;
+	/** pojok tempat mini player */
+	public static volatile MiniPos miniPos = MiniPos.TOP_LEFT;
+	/** true = judul lagu muncul gede di tengah atas pas lagu mulai (gaya anime), lalu pudar */
+	public static volatile boolean titleCard = true;
+
 	/** volume Walkman 0..100 (persen). Slider Master di Minecraft tetap ngaruh juga */
 	public static volatile int volume = 60;
 	/** true = urutan lagu diacak */
@@ -72,6 +106,9 @@ public final class AmdConfig {
 			shuffle = Boolean.parseBoolean(p.getProperty("acak", "false").trim());
 			repeat = Repeat.parse(p.getProperty("ulang", "semua"));
 			muteVanilla = Boolean.parseBoolean(p.getProperty("matikan_musik_vanilla", "true").trim());
+			miniPlayer = Boolean.parseBoolean(p.getProperty("mini_player", "true").trim());
+			miniPos = MiniPos.parse(p.getProperty("posisi_mini_player", "kiri_atas"));
+			titleCard = Boolean.parseBoolean(p.getProperty("judul_lagu", "true").trim());
 		} catch (Exception e) {
 			Amdusias.LOG.warn("Amdusias: gagal baca {}", f);
 		}
@@ -91,6 +128,12 @@ public final class AmdConfig {
 				w.write("ulang=" + repeat.key + "\n");
 				w.write("\n# true = musik bawaan Minecraft dimatiin selama lagu kamu muter, biar nggak tabrakan\n");
 				w.write("matikan_musik_vanilla=" + muteVanilla + "\n");
+				w.write("\n# true = mini player kecil di pojok layar selama lagu muter (warnanya ngikutin waktu: siang cerah, malam ungu sejuk)\n");
+				w.write("mini_player=" + miniPlayer + "\n");
+				w.write("\n# posisi mini player: kiri_atas, kanan_atas, kiri_bawah, kanan_bawah\n");
+				w.write("posisi_mini_player=" + miniPos.key + "\n");
+				w.write("\n# true = judul lagu muncul gede di tengah atas pas lagu mulai (gaya anime), lalu pudar\n");
+				w.write("judul_lagu=" + titleCard + "\n");
 			}
 		} catch (Exception e) {
 			Amdusias.LOG.warn("Amdusias: gagal simpan {}", f);

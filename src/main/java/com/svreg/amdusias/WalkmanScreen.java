@@ -35,7 +35,7 @@ public class WalkmanScreen extends Screen {
 	private int page = 0;
 	private int perPage = 1;
 	private int listTop;
-	private Button playBtn, volBtn, shuffleBtn, repeatBtn, pagePrevBtn, pageNextBtn;
+	private Button playBtn, volBtn, shuffleBtn, repeatBtn, pagePrevBtn, pageNextBtn, miniBtn, posBtn, titleBtn;
 
 	public WalkmanScreen(Screen parent) {
 		super(Component.literal("Amdusias - Walkman"));
@@ -133,6 +133,32 @@ public class WalkmanScreen extends Screen {
 				.tooltip(Tooltip.create(Component.literal("Habis satu lagu: ulang semua playlist, ulang lagu yang sama, atau berhenti di lagu terakhir.")))
 				.build());
 
+		// baris 3: tampilan di layar (mini player + judul gaya anime)
+		y += 24;
+		int w3 = 110 + 100 + 100 + gap * 2;
+		x = cx - w3 / 2;
+		miniBtn = this.addRenderableWidget(Button.builder(Component.empty(), b -> {
+					AmdConfig.miniPlayer = !AmdConfig.miniPlayer;
+					AmdConfig.save();
+				})
+				.pos(x, y).size(110, 20)
+				.tooltip(Tooltip.create(Component.literal("Mini player kecil di pojok layar. Warnanya ngikutin waktu: siang cerah, malam ungu sejuk.")))
+				.build());
+		posBtn = this.addRenderableWidget(Button.builder(Component.empty(), b -> {
+					AmdConfig.miniPos = AmdConfig.miniPos.next();
+					AmdConfig.save();
+				})
+				.pos(x + 110 + gap, y).size(100, 20)
+				.tooltip(Tooltip.create(Component.literal("Pojok tempat mini player.")))
+				.build());
+		titleBtn = this.addRenderableWidget(Button.builder(Component.empty(), b -> {
+					AmdConfig.titleCard = !AmdConfig.titleCard;
+					AmdConfig.save();
+				})
+				.pos(x + 110 + 100 + gap * 2, y).size(100, 20)
+				.tooltip(Tooltip.create(Component.literal("Judul lagu muncul gede di tengah atas pas lagu mulai, lalu pudar.")))
+				.build());
+
 		// daftar lagu, dibagi per halaman
 		listTop = y + 24 + 14;
 		int bottomRows = 2 * 24 + 4;
@@ -190,6 +216,12 @@ public class WalkmanScreen extends Screen {
 		refresh();
 	}
 
+	private static Component onOff(String label, boolean v) {
+		return Component.empty()
+				.append(Component.literal(label))
+				.append(Component.literal(v ? "ON" : "OFF").withStyle(v ? ChatFormatting.GREEN : ChatFormatting.RED));
+	}
+
 	/** perbarui tulisan di tombol-tombol sesuai status pemutar */
 	private void refresh() {
 		if (playBtn == null) {
@@ -197,10 +229,12 @@ public class WalkmanScreen extends Screen {
 		}
 		playBtn.setMessage(Component.literal(MusicPlayer.isPlaying() ? "Jeda" : "Putar"));
 		volBtn.setMessage(Component.literal("Vol " + AmdConfig.volume + "%"));
-		shuffleBtn.setMessage(Component.empty()
-				.append(Component.literal("Acak: "))
-				.append(Component.literal(AmdConfig.shuffle ? "ON" : "OFF").withStyle(AmdConfig.shuffle ? ChatFormatting.GREEN : ChatFormatting.RED)));
+		shuffleBtn.setMessage(onOff("Acak: ", AmdConfig.shuffle));
 		repeatBtn.setMessage(Component.literal("Ulang: " + AmdConfig.repeat.label));
+		miniBtn.setMessage(onOff("Mini player: ", AmdConfig.miniPlayer));
+		posBtn.setMessage(Component.literal(AmdConfig.miniPos.label));
+		posBtn.active = AmdConfig.miniPlayer;
+		titleBtn.setMessage(onOff("Judul: ", AmdConfig.titleCard));
 
 		Path cur = MusicPlayer.current();
 		int lw = songButtons.isEmpty() ? 300 : songButtons.get(0).getWidth();

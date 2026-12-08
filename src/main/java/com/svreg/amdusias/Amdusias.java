@@ -25,6 +25,7 @@ public class Amdusias implements ClientModInitializer {
 		AmdConfig.load();
 		Library.ensureFolder();
 		WalkmanScreen.register();
+		Hud.register();
 		AmdCommands.register();
 		ClientTickEvents.END_CLIENT_TICK.register(Amdusias::tick);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> MusicPlayer.shutdown());

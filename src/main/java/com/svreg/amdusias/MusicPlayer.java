@@ -48,6 +48,8 @@ public final class MusicPlayer {
 	private static volatile String overlay;
 	private static volatile boolean justStarted;
 	private static volatile boolean running;
+	/** naik 1 tiap lagu baru dibuka (dipake HUD buat munculin judul) */
+	private static volatile int trackSerial;
 	private static Thread thread;
 
 	// cuma dipake di thread player
@@ -110,6 +112,10 @@ public final class MusicPlayer {
 
 	public static long totalMs() {
 		return totalMs;
+	}
+
+	public static int trackSerial() {
+		return trackSerial;
 	}
 
 	/** pesan buat action bar (di atas hotbar); null kalau nggak ada yang baru */
@@ -364,7 +370,11 @@ public final class MusicPlayer {
 		currentPath = p;
 		state = State.PLAYING;
 		justStarted = true;
-		overlay = "♪ " + Library.title(p);
+		// kalau judul gaya anime nyala, judulnya udah gede di layar, jadi action bar nggak perlu
+		if (!AmdConfig.titleCard) {
+			overlay = "♪ " + Library.title(p);
+		}
+		trackSerial++;
 	}
 
 	private static void closeStream() {
