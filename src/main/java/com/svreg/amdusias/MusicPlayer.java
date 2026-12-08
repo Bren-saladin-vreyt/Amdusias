@@ -63,6 +63,9 @@ public final class MusicPlayer {
 	private static boolean eof;
 	private static long fileSize;
 	private static long playedFrames;
+	private static int badFrames;
+	/** berapa lagu berturut-turut yang gagal total; buat jaga-jaga biar nggak lompat-lompat terus */
+	private static int failedTracks;
 	private static int sampleRate = 44100;
 	private static int channels = 2;
 	private static int lastVolume = -1;
@@ -168,11 +171,22 @@ public final class MusicPlayer {
 				}
 				updateElapsed();
 			} catch (Throwable t) {
-				Amdusias.LOG.error("Amdusias: error di pemutar", t);
-				overlay = "§c[Amdusias] Error: " + t.getMessage();
+				Amdusias.LOG.error("Amdusias: error di pemutar ({})", currentPath, t);
 				closeStream();
-				state = State.STOPPED;
-				source = 0;
+				// satu lagu bermasalah jangan bikin semuanya berhenti: lewatin ke lagu berikutnya.
+				// kalau 3 lagu beruntun gagal, baru berhenti.
+				if (state == State.PLAYING && ++failedTracks < 3) {
+					overlay = "§e[Amdusias] Lagu ini nggak bisa diputer, lanjut: " + Library.title(currentPath);
+					try {
+						doNext();
+					} catch (Throwable t2) {
+						state = State.STOPPED;
+					}
+				} else {
+					overlay = "§c[Amdusias] Error: " + t.getMessage();
+					state = State.STOPPED;
+					failedTracks = 0;
+				}
 			}
 			try {
 				Thread.sleep(15);
@@ -263,6 +277,7 @@ public final class MusicPlayer {
 			AL10.alBufferData(b, channels == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16, pcm, sampleRate);
 			AL10.alSourceQueueBuffers(source, b);
 			bufferFrames.put(b, frames);
+			failedTracks = 0;
 		}
 
 		int queued = AL10.alGetSourcei(source, AL10.AL_BUFFERS_QUEUED);
@@ -280,7 +295,6 @@ public final class MusicPlayer {
 	private static int decodeChunk() {
 		int target = Math.max(4096, sampleRate * channels / 4);
 		int n = 0;
-		int errors = 0;
 		while (n < target) {
 			Header h;
 			try {
@@ -288,6 +302,13 @@ public final class MusicPlayer {
 			} catch (BitstreamException e) {
 				eof = true;
 				break;
+			} catch (RuntimeException e) {
+				// JLayer kadang salah baca data non-audio (cover album, tag) sebagai frame,
+				// lalu crash (misal "Index 15 out of bounds"). Lewatin, cari frame berikutnya.
+				if (badFrame()) {
+					break;
+				}
+				continue;
 			}
 			if (h == null) {
 				eof = true;
@@ -295,7 +316,11 @@ public final class MusicPlayer {
 			}
 			try {
 				if (totalMs <= 0) {
-					totalMs = (long) h.total_ms((int) Math.min(Integer.MAX_VALUE, fileSize));
+					try {
+						totalMs = (long) h.total_ms((int) Math.min(Integer.MAX_VALUE, fileSize));
+					} catch (RuntimeException ignored) {
+						// durasi gagal dihitung dari frame ini, coba lagi di frame berikutnya
+					}
 				}
 				SampleBuffer out = (SampleBuffer) decoder.decodeFrame(h, bitstream);
 				int ch = out.getChannelCount();
@@ -312,14 +337,17 @@ public final class MusicPlayer {
 				}
 				System.arraycopy(out.getBuffer(), 0, chunk, n, len);
 				n += len;
-			} catch (DecoderException e) {
-				// frame rusak: lewatin. Kalau rusaknya kebanyakan, anggap lagu selesai
-				if (++errors > 50) {
-					eof = true;
+				badFrames = 0;
+			} catch (DecoderException | RuntimeException e) {
+				// frame rusak: lewatin. Kalau rusaknya beruntun kebanyakan, anggap lagu selesai
+				if (badFrame()) {
 					break;
 				}
 			} finally {
-				bitstream.closeFrame();
+				try {
+					bitstream.closeFrame();
+				} catch (RuntimeException ignored) {
+				}
 			}
 		}
 		if (n == 0) {
@@ -332,6 +360,16 @@ public final class MusicPlayer {
 		pcm.put(chunk, 0, n);
 		pcm.flip();
 		return n / channels;
+	}
+
+	/** catat satu frame rusak. true = udah kebanyakan beruntun, lagu dianggap habis */
+	private static boolean badFrame() {
+		if (++badFrames > 300) {
+			Amdusias.LOG.warn("Amdusias: kebanyakan frame rusak di {}, lanjut lagu berikutnya", currentPath);
+			eof = true;
+			return true;
+		}
+		return false;
 	}
 
 	private static void updateElapsed() {
@@ -363,6 +401,7 @@ public final class MusicPlayer {
 			return;
 		}
 		eof = false;
+		badFrames = 0;
 		playedFrames = 0;
 		totalMs = 0;
 		elapsedMs = 0;
