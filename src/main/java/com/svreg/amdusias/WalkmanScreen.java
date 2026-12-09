@@ -36,6 +36,7 @@ public class WalkmanScreen extends Screen {
 	private int page = 0;
 	private int perPage = 1;
 	private int listTop;
+	private SeekSlider seek;
 	private Button playBtn, volBtn, shuffleBtn, repeatBtn, pagePrevBtn, pageNextBtn, miniBtn, posBtn, titleBtn;
 
 	public WalkmanScreen(Screen parent) {
@@ -105,7 +106,11 @@ public class WalkmanScreen extends Screen {
 		// baris 1: kontrol utama
 		int bw = 60, gap = 4;
 		int x = cx - (bw * 4 + gap * 3) / 2;
-		int y = 46;
+		int y = 44;
+		// seek bar: ketuk / geser buat lompat ke menit-detik tertentu
+		int sw2 = Math.min(300, this.width - 20);
+		seek = this.addRenderableWidget(new SeekSlider(cx - sw2 / 2, y, sw2, 20));
+		y += 24;
 		this.addRenderableWidget(Button.builder(Component.literal("<< Prev"), b -> MusicPlayer.prev())
 				.pos(x, y).size(bw, 20).build());
 		playBtn = this.addRenderableWidget(Button.builder(Component.literal("Putar"), b -> MusicPlayer.togglePause())
@@ -270,6 +275,9 @@ public class WalkmanScreen extends Screen {
 	public void tick() {
 		super.tick();
 		refresh();
+		if (seek != null) {
+			seek.syncTick();
+		}
 	}
 
 	@Override
@@ -281,10 +289,8 @@ public class WalkmanScreen extends Screen {
 		MusicPlayer.State st = MusicPlayer.state();
 		String now = st == MusicPlayer.State.STOPPED ? "Nggak ada lagu yang diputer" : Library.title(MusicPlayer.current());
 		g.drawCenteredString(this.font, this.font.plainSubstrByWidth(now, this.width - 20), cx, 21, 0xFFFFFFFF);
-		if (st != MusicPlayer.State.STOPPED) {
-			String status = st == MusicPlayer.State.PAUSED ? "  (dijeda)" : "";
-			long total = MusicPlayer.totalMs();
-			g.drawCenteredString(this.font, time(MusicPlayer.elapsedMs()) + (total > 0 ? " / " + time(total) : "") + status, cx, 32, 0xFFAAAAAA);
+		if (st == MusicPlayer.State.PAUSED) {
+			g.drawCenteredString(this.font, "(dijeda)", cx, 32, 0xFFAAAAAA);
 		}
 
 		if (tracks.isEmpty()) {

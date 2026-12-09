@@ -97,6 +97,11 @@ public final class MusicPlayer {
 		send(MusicPlayer::doStop);
 	}
 
+	/** lompat ke posisi tertentu di lagu yang lagi diputer (milidetik dari awal) */
+	public static void seek(long ms) {
+		send(() -> doSeek(ms));
+	}
+
 	public static State state() {
 		return state;
 	}
@@ -388,20 +393,9 @@ public final class MusicPlayer {
 			state = State.STOPPED;
 			return;
 		}
-		try {
-			fileSize = Files.size(p);
-			input = new BufferedInputStream(Files.newInputStream(p), 64 * 1024);
-			bitstream = new Bitstream(input);
-			decoder = new Decoder();
-		} catch (Exception e) {
-			Amdusias.LOG.warn("Amdusias: gagal buka {}", p, e);
-			overlay = "§c[Amdusias] Gagal buka: " + Library.title(p);
-			closeStream();
-			state = State.STOPPED;
+		if (!openStream(p)) {
 			return;
 		}
-		eof = false;
-		badFrames = 0;
 		playedFrames = 0;
 		totalMs = 0;
 		elapsedMs = 0;
@@ -414,6 +408,85 @@ public final class MusicPlayer {
 			overlay = "♪ " + Library.title(p);
 		}
 		trackSerial++;
+	}
+
+	/** buka file buat dibaca dari awal. false = gagal (pesan error udah diset) */
+	private static boolean openStream(Path p) {
+		try {
+			fileSize = Files.size(p);
+			input = new BufferedInputStream(Files.newInputStream(p), 64 * 1024);
+			bitstream = new Bitstream(input);
+			decoder = new Decoder();
+		} catch (Exception e) {
+			Amdusias.LOG.warn("Amdusias: gagal buka {}", p, e);
+			overlay = "§c[Amdusias] Gagal buka: " + Library.title(p);
+			closeStream();
+			state = State.STOPPED;
+			return false;
+		}
+		eof = false;
+		badFrames = 0;
+		return true;
+	}
+
+	/**
+	 * Lompat ke posisi lagu. MP3 nggak punya "daftar isi" waktu, jadi caranya: buka file dari awal,
+	 * terus lewatin frame demi frame (cuma baca header-nya, nggak di-decode) sampai waktunya pas.
+	 * Ini cepet karena tiap frame cuma ~26 milidetik dan header-nya kecil.
+	 */
+	private static void doSeek(long targetMs) {
+		Path p = currentPath;
+		if (state == State.STOPPED || p == null) {
+			return;
+		}
+		boolean wasPaused = state == State.PAUSED;
+		long total = totalMs;
+		long target = Math.max(0, total > 0 ? Math.min(targetMs, total - 500) : targetMs);
+
+		closeStream();
+		stopSource();
+		if (!openStream(p)) {
+			return;
+		}
+		float acc = 0f;
+		int rate = sampleRate;
+		while (acc < target) {
+			Header h;
+			try {
+				h = bitstream.readFrame();
+			} catch (BitstreamException e) {
+				eof = true;
+				break;
+			} catch (RuntimeException e) {
+				if (badFrame()) {
+					break;
+				}
+				continue;
+			}
+			if (h == null) {
+				eof = true;
+				break;
+			}
+			try {
+				acc += h.ms_per_frame();
+				rate = h.frequency();
+				badFrames = 0;
+			} catch (RuntimeException e) {
+				if (badFrame()) {
+					break;
+				}
+			} finally {
+				try {
+					bitstream.closeFrame();
+				} catch (RuntimeException ignored) {
+				}
+			}
+		}
+		sampleRate = rate;
+		playedFrames = (long) (acc * rate / 1000f);
+		elapsedMs = (long) acc;
+		// kalau tadi dijeda, tetap dijeda di posisi baru; pump() ngisi audio lagi pas dilanjut
+		state = wasPaused ? State.PAUSED : State.PLAYING;
 	}
 
 	private static void closeStream() {

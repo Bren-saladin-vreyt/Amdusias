@@ -9,14 +9,15 @@ import net.minecraft.network.chat.Component;
 /**
  * Panel cepat: tekan M pas lagi main, muncul panel kecil di atas hotbar.
  * Dunia game tetap kelihatan (nggak digelapin / diblur), game nggak di-pause.
- * Isinya kontrol yang paling sering dipake; daftar lagu lengkap lewat tombol "Daftar".
+ * Isinya seek bar (lompat ke menit/detik) dan kontrol yang paling sering dipake; daftar lagu lengkap lewat tombol "Daftar".
  * Warna panel ngikutin waktu di game, sama kayak mini player.
  */
 public class QuickScreen extends Screen {
-	private static final int W = 232, H = 62;
+	private static final int W = 232, H = 74;
 
 	private int px, py;
 	private Button playBtn;
+	private SeekSlider seek;
 
 	public QuickScreen() {
 		super(Component.literal("Amdusias"));
@@ -27,6 +28,9 @@ public class QuickScreen extends Screen {
 		px = this.width / 2 - W / 2;
 		// di atas hotbar (hotbar ~22 piksel + jarak)
 		py = this.height - 22 - 10 - H;
+
+		// seek bar: ketuk / geser buat lompat ke menit-detik tertentu
+		seek = this.addRenderableWidget(new SeekSlider(px + 6, py + 20, W - 12, 20));
 
 		int y = py + H - 26;
 		int x = px + 6;
@@ -70,6 +74,9 @@ public class QuickScreen extends Screen {
 		if (playBtn != null) {
 			playBtn.setMessage(Component.literal(MusicPlayer.isPlaying() ? "Jeda" : "Putar"));
 		}
+		if (seek != null) {
+			seek.syncTick();
+		}
 	}
 
 	@Override
@@ -90,7 +97,6 @@ public class QuickScreen extends Screen {
 		int border = Hud.argb(0xFF, Hud.mix(Hud.BORDER_DAY, Hud.BORDER_NIGHT, n));
 		int text = Hud.argb(0xFF, Hud.mix(Hud.TEXT_DAY, Hud.TEXT_NIGHT, n));
 		int accent = Hud.argb(0xFF, Hud.mix(Hud.ACCENT_DAY, Hud.ACCENT_NIGHT, n));
-		int track = Hud.argb(0xFF, Hud.mix(Hud.TRACK_DAY, Hud.TRACK_NIGHT, n));
 
 		// panel + garis tepi
 		g.fill(px, py, px + W, py + H, bg);
@@ -109,20 +115,6 @@ public class QuickScreen extends Screen {
 		String title = st == MusicPlayer.State.STOPPED ? "Ketuk Putar buat mulai" : Library.title(MusicPlayer.current());
 		g.drawString(this.font, this.font.plainSubstrByWidth(title, px + W - 6 - volW - 8 - tx), tx, py + 6, text, false);
 		g.drawString(this.font, vol, px + W - 6 - volW, py + 6, accent, false);
-
-		// baris 2: progress bar + waktu
-		long total = MusicPlayer.totalMs();
-		String time = st == MusicPlayer.State.STOPPED ? "" : WalkmanScreen.time(MusicPlayer.elapsedMs()) + (total > 0 ? " / " + WalkmanScreen.time(total) : "");
-		int timeW = this.font.width(time);
-		int bx1 = px + 6, bx2 = px + W - 6 - (timeW > 0 ? timeW + 6 : 0), by = py + 21;
-		g.fill(bx1, by, bx2, by + 3, track);
-		if (total > 0 && st != MusicPlayer.State.STOPPED) {
-			float p = Math.min(1f, MusicPlayer.elapsedMs() / (float) total);
-			g.fill(bx1, by, bx1 + (int) ((bx2 - bx1) * p), by + 3, accent);
-		}
-		if (timeW > 0) {
-			g.drawString(this.font, time, px + W - 6 - timeW, by - 2, text, false);
-		}
 
 		// tombol-tombol digambar di atas panel
 		super.render(g, mouseX, mouseY, delta);

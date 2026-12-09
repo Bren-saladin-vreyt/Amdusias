@@ -13,7 +13,9 @@ Namanya diambil dari Amdusias, Duke dalam Ars Goetia yang identik sama musik.
 
 Musik tetap jalan pas Walkman ditutup. Selama lagu muter ada **mini player** kecil di pojok layar yang warnanya ngikutin waktu di game (siang krem cerah, malam ungu sejuk, nyambung sama SvregSky Shader), dan **judul lagu gaya anime** muncul gede di tengah atas tiap lagu mulai, lalu pudar. Dua-duanya bisa dimatiin, posisi mini player bisa dipindah ke pojok lain. Musik bawaan Minecraft otomatis dimatiin selama lagu kamu muter (bisa diubah di config).
 
-Perintah chat: `/amdusias putar`, `next`, `prev`, `stop`, `info`.
+**Seek bar** (di panel cepat dan Walkman): ketuk atau geser buat lompat ke menit/detik mana aja.
+
+Perintah chat: `/amdusias putar`, `next`, `prev`, `stop`, `info`, dan `/amdusias ke 1:30` (lompat ke 1:30; bisa juga `ke 90`, `ke +10`, `ke -10`).
 Tombol tambahan (belum di-set, atur sendiri di Controls): putar/jeda, lagu berikutnya.
 Setelan: `.minecraft/config/amdusias.properties`.
 
